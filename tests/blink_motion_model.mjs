@@ -65,3 +65,12 @@ test("only an explicit motion trigger marks a local recording", () => {
   assert.equal(recordingTrigger({ trigger: "<motion>" }), "manual");
   assert.ok(Object.hasOwn(ADVANCED_COPY, "Movimento"));
 });
+
+test("the pause is sent only to providers that list it", () => {
+  const old = motionDraft({ enabled: true, duration_seconds: 30, cameras: [] });
+  assert.equal("cooldown_seconds" in motionPayload(old), false);
+  const draft = motionDraft({ enabled: true, duration_seconds: 30, cameras: [], cooldown_seconds: 120 });
+  assert.equal(motionPayload(draft).cooldown_seconds, 120);
+  assert.equal(draftChanged({ ...draft, cooldown_seconds: 300 },
+    { enabled: true, duration_seconds: 30, cameras: [], cooldown_seconds: 120 }), true);
+});

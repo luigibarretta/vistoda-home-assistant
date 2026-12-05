@@ -25,7 +25,8 @@ export function recordingItem(item, context) {
   const size = item.bytes ? `${(item.bytes / 1024 / 1024).toFixed(1)} MB` : "—";
   const duration = item.actual_duration_seconds || item.requested_duration_seconds;
   const detail = document.createElement("div"); const title = document.createElement("strong");
-  title.textContent = date;
+  const camera = context.cameraNames?.[item.camera] || (context.provider === "blink" ? item.camera : "");
+  title.textContent = camera ? `${camera} · ${date}` : date;
   const meta = document.createElement("div"); meta.className = "meta";
   meta.textContent = `${STATUS[item.status] ? copy(context, STATUS[item.status]) : item.status} · ${Number(duration).toFixed(1)} s · ${size}`;
   if (item.source === "sd") {
@@ -38,15 +39,21 @@ export function recordingItem(item, context) {
     badge.innerHTML = `<ha-icon icon="mdi:motion-sensor"></ha-icon>`;
     badge.append(copy(context, "Movimento")); meta.prepend(badge);
   }
+  if (context.provider === "blink" && item.status === "ready" && context.thumbnail) {
+    detail.append(context.thumbnail());
+  }
   detail.append(title, meta);
   const tags = context.tags?.(); if (tags) detail.append(tags);
   const actions = document.createElement("div"); actions.className = "item-actions";
   if (item.status === "ready") {
-    if (context.provider === "ezviz") {
+    // Blink keeps MPEG-TS, which the server converts to MP4 for playback.
+    if (context.provider === "ezviz" || context.provider === "blink") {
       actions.append(button("mdi:play", copy(context, "Riproduci"), context.play, context.busy));
     }
     actions.append(button("mdi:download", copy(context, "Scarica"), context.download, context.busy));
-    actions.append(button("mdi:cloud-upload", copy(context, "Backup NFS"), context.backup, context.busy));
+    if (context.backupEnabled !== false) {
+      actions.append(button("mdi:cloud-upload", copy(context, "Backup NFS"), context.backup, context.busy));
+    }
     actions.append(button("mdi:playlist-plus", copy(context, "Aggiungi alle liste"), context.lists, context.busy));
   }
   if (!["pending", "recording"].includes(item.status)) {

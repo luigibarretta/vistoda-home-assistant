@@ -10,6 +10,7 @@ import { providerRecordingActions } from "./provider-recordings-actions.js";
 import { providerRecordingsTemplate } from "./provider-recordings-template.js";
 import { bindPageSize, renderPageSize } from "./archive-page-size.js";
 import { MobileCardSelection } from "./mobile-card-selection.js";
+import { RecordingThumbnails } from "./provider-recording-thumbnails.js";
 import "./provider-recording-player.js";
 import {
   cameraRecordings,
@@ -26,6 +27,7 @@ class VistodaProviderRecordings extends HTMLElement {
       has_previous: false, has_next: false };
     this._busy = false;
     this._selected = new Set();
+    this._allCount = 0;
     this._storage = null;
     this._listManager = new ProviderRecordingListManager(this);
     this._bulkListManager = new ProviderRecordingBulkLists(this, this._listManager,
@@ -33,9 +35,16 @@ class VistodaProviderRecordings extends HTMLElement {
     this._timer = null;
     this._mounted = false;
     this._generation = 0;
+    this._thumbnails = new RecordingThumbnails();
   }
 
   set hass(value) { this._hass = value; this._render(); }
+  /** False while the user keeps the network backup switched off: no backup buttons. */
+  set backupEnabled(value) {
+    if (value === this._backupEnabled) return;
+    this._backupEnabled = value; if (this._mounted) this._render();
+  }
+  get backupEnabled() { return this._backupEnabled; }
 
   connectedCallback() {
     if (!this._mounted) this._mount();
@@ -55,6 +64,7 @@ class VistodaProviderRecordings extends HTMLElement {
     this._clearTimer();
     this._items = [];
     this._selected.clear();
+    this._thumbnails.clear();
     this._selection?.setMode(false);
     this._storage = null;
     this._pagination.page = 1;
@@ -81,6 +91,7 @@ class VistodaProviderRecordings extends HTMLElement {
     this.$("start").addEventListener("click", () => this._start());
     this.$("copy-archive-path").addEventListener("click", () => this._copyArchivePath());
     this.$("delete-selected").addEventListener("click", () => this._deleteSelected());
+    this.$("select-all").addEventListener("click", () => this._toggleSelectAll());
     this.$("selection-mode").addEventListener("click", () =>
       this._selection.setMode(!this._selection.mode));
     this.$("previous").addEventListener("click", () => this._go(this._pagination.page - 1));
@@ -159,6 +170,7 @@ class VistodaProviderRecordings extends HTMLElement {
     this.$("start").disabled = this._busy || !this._config;
     this.$("reload").disabled = this._busy || !this._config;
     this.$("backup-all").disabled = this._busy || !this._config;
+    this.$("backup-all").hidden = this.backupEnabled === false;
     const providerStorage = this.$("provider-storage");
     providerStorage.textContent = this._config?.provider === "blink"
       ? copy(this, "Chiavetta Blink") : copy(this, "MicroSD EZVIZ");
@@ -185,8 +197,12 @@ class VistodaProviderRecordings extends HTMLElement {
       const mediaId = `local:${item.recording_id}`;
       return recordingItem(item, {
       hass: this._hass, provider: this._config.provider, busy: this._busy,
+      cameraNames: this.cameraNames,
+      thumbnail: () => this._thumbnails.image(this._hass, item.recording_id,
+        copy(this, "Riproduci"), () => this._play(item)),
       play: () => this._play(item), download: () => this._download(item),
-      backup: () => this._backup(item), remove: () => this._delete(item),
+      backup: () => this._backup(item), backupEnabled: this.backupEnabled !== false,
+      remove: () => this._delete(item),
       selected: this._selected.has(item.recording_id),
       select: (selected) => this._select(item.recording_id, selected),
       lists: () => this._listManager.toggle(mediaId),
@@ -206,6 +222,8 @@ class VistodaProviderRecordings extends HTMLElement {
     this.$("selection-mode").disabled = this._busy || !this._pagination.total_items;
     this.$("selection-mode").setAttribute("aria-pressed", String(Boolean(this._selection?.mode)));
     this.$("delete-selected").disabled = this._busy || !this._selected.size;
+    this.$("select-all").disabled = this._busy || !this._pagination.total_items;
+    this.$("select-all").textContent = copy(this, this._isAllSelected() ? "Deseleziona tutte" : "Seleziona tutte");
     this.$("add-selected-to-lists").disabled = this._busy || !this._selected.size;
   }
 

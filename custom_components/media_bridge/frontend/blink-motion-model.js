@@ -2,6 +2,7 @@
 // In `settings.cameras` an empty list means every camera, so the draft keeps an
 // explicit `all` flag: an empty individual selection is invalid, never "all".
 export const MOTION_DURATIONS = Object.freeze([15, 30, 60]);
+export const MOTION_COOLDOWNS = Object.freeze([0, 60, 120, 300, 600]);
 export const BATTERY_NOTICE = "Ogni registrazione accende la telecamera: sulle telecamere a batteria consuma batteria.";
 export const DELAY_NOTE = "La registrazione parte dopo che Blink segnala il movimento (circa 30–60 secondi): riprende la scena successiva, non l'istante dell'evento.";
 const POLLER = Object.freeze({
@@ -29,15 +30,20 @@ export function motionDraft(settings = {}) {
   const duration = Number(settings?.duration_seconds);
   const cameras = Array.isArray(settings?.cameras)
     ? settings.cameras.filter((alias) => typeof alias === "string" && alias) : [];
-  return { enabled: settings?.enabled === true, all: !cameras.length, cameras,
+  const draft = { enabled: settings?.enabled === true, all: !cameras.length, cameras,
     duration_seconds: MOTION_DURATIONS.includes(duration) ? duration : 30 };
+  // Only providers that support the pause list it; older ones reject the field.
+  if (MOTION_COOLDOWNS.includes(settings?.cooldown_seconds)) draft.cooldown_seconds = settings.cooldown_seconds;
+  return draft;
 }
 
 export function draftValid(draft) { return Boolean(draft) && (draft.all || draft.cameras.length > 0); }
 
 export function motionPayload(draft) {
-  return { type: "blink_live_bridge/motion_recording/set", enabled: draft.enabled === true,
+  const payload = { type: "blink_live_bridge/motion_recording/set", enabled: draft.enabled === true,
     duration_seconds: draft.duration_seconds, cameras: draft.all ? [] : [...new Set(draft.cameras)].sort() };
+  if (draft.cooldown_seconds !== undefined) payload.cooldown_seconds = draft.cooldown_seconds;
+  return payload;
 }
 
 export function draftChanged(draft, settings) {

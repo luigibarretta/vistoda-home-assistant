@@ -15,7 +15,7 @@ const STYLES = `
   .check { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; min-width:0; }
   .check input { flex:0 0 22px; width:22px; height:22px; margin:0; accent-color:var(--primary-color); }
   .check input:disabled { cursor:not-allowed; }
-  .field { display:grid; gap:6px; }
+  .field { display:grid; gap:6px; } .field[hidden] { display:none; }
   .field label, legend { color:var(--secondary-text-color); font-size:13px; font-weight:650; }
   select { ${ARCHIVE_SELECT_STYLE} width:100%; max-width:240px; }
   fieldset { min-width:0; margin:0; padding:0; border:0; }
@@ -40,6 +40,11 @@ class VistodaBlinkMotionRecording extends HTMLElement {
         <div class="field"><label for="duration" data-copy="Durata">Durata</label><select id="duration">
           <option value="15" data-copy="15 secondi">15 secondi</option><option value="30" data-copy="30 secondi">30 secondi</option>
           <option value="60" data-copy="60 secondi">60 secondi</option></select></div>
+        <div class="field" id="cooldown-field" hidden><label for="cooldown" data-copy="Pausa tra due registrazioni">Pausa tra due registrazioni</label>
+          <select id="cooldown"><option value="0" data-copy="Nessuna">Nessuna</option><option value="60" data-copy="1 minuto">1 minuto</option>
+          <option value="120" data-copy="2 minuti">2 minuti</option><option value="300" data-copy="5 minuti">5 minuti</option>
+          <option value="600" data-copy="10 minuti">10 minuti</option></select>
+          <span class="muted" data-copy="Vale per ogni telecamera: dopo una registrazione ignora i movimenti per questo tempo.">Vale per ogni telecamera: dopo una registrazione ignora i movimenti per questo tempo.</span></div>
         <fieldset><legend data-copy="Telecamere">Telecamere</legend>
           <label class="check"><input id="all" type="checkbox"><span data-copy="Tutte le telecamere">Tutte le telecamere</span></label>
           <div class="cameras" id="cameras"></div></fieldset>
@@ -53,6 +58,7 @@ class VistodaBlinkMotionRecording extends HTMLElement {
     this.$ = (id) => this.shadowRoot.getElementById(id);
     this.$("enabled").onchange = () => this._edit({ enabled: this.$("enabled").checked });
     this.$("duration").onchange = () => this._edit({ duration_seconds: Number(this.$("duration").value) });
+    this.$("cooldown").onchange = () => this._edit({ cooldown_seconds: Number(this.$("cooldown").value) });
     this.$("all").onchange = () => this._edit(this.$("all").checked ? { all: true, cameras: [] }
       : { all: false, cameras: this._cameras().map((camera) => camera.alias) });
     this.$("save").onclick = () => this._save();
@@ -99,6 +105,10 @@ class VistodaBlinkMotionRecording extends HTMLElement {
     const duration = this.$("duration"), value = String(draft.duration_seconds);
     if (duration.value !== value) duration.value = value;
     duration.disabled = locked;
+    const cooldown = this.$("cooldown"), pause = String(draft.cooldown_seconds ?? 0);
+    this.$("cooldown-field").hidden = draft.cooldown_seconds === undefined;
+    if (cooldown.value !== pause) cooldown.value = pause;
+    cooldown.disabled = locked;
     this.$("all").checked = draft.all; this.$("all").disabled = locked;
     this._renderCameras(cameras, locked);
     const battery = batteryCameras(draft, cameras);

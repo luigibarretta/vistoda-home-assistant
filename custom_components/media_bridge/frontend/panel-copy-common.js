@@ -94,6 +94,7 @@ export const COMMON_COPY = {
   "Aggiungi tutte le clip selezionate a una o più liste": "Add all selected clips to one or more lists",
   "0 selezionate": "0 selected", "{p0} selezionate": "{p0} selected",
   "Seleziona registrazioni": "Select recordings", "Seleziona clip": "Select clips",
+  "Seleziona tutte": "Select all", "Deseleziona tutte": "Clear selection",
   "{p0} registrazioni · {p1} selezionate": "{p0} recordings · {p1} selected",
   "{p0} clip · {p1} selezionate": "{p0} clips · {p1} selected",
   "Chiudi player": "Close player", "Chiudi riproduzione": "Close playback", "Chiudi il video": "Close video",

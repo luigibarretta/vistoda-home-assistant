@@ -25,7 +25,7 @@ export const providerRecordingsTemplate = (styles, listTemplate, bulkListTemplat
     <div class="bulk-actions" id="bulk-actions"><button class="icon-action" id="selection-mode" aria-pressed="false"
       aria-label="Seleziona registrazioni" data-copy-aria-label="Seleziona registrazioni" title="Seleziona registrazioni" data-copy-title="Seleziona registrazioni">
       <ha-icon icon="mdi:select-multiple"></ha-icon></button><strong id="selected-count"><span data-copy="0 selezionate">0 selezionate</span></strong>
-      <div class="bulk-buttons">
+      <div class="bulk-buttons"><button id="select-all" type="button"><span data-copy="Seleziona tutte">Seleziona tutte</span></button>
       <button class="icon-action" id="add-selected-to-lists" aria-label="Aggiungi selezionate alle liste" data-copy-aria-label="Aggiungi selezionate alle liste"
       title="Aggiungi selezionate alle liste" data-copy-title="Aggiungi selezionate alle liste" data-tooltip="Aggiungi tutte le clip selezionate a una o più liste" data-copy-data-tooltip="Aggiungi tutte le clip selezionate a una o più liste">
       <ha-icon icon="mdi:playlist-plus"></ha-icon></button>

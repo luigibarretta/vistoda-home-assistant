@@ -42,6 +42,10 @@ test("signed media paths stay on Home Assistant", () => {
     "/api/blink_live_bridge/v1/recordings/id/media",
   );
   assert.equal(
+    model.recordingMediaPath({ provider: "blink" }, "id", true),
+    "/api/media_bridge/blink/recordings/id/playback.mp4",
+  );
+  assert.equal(
     model.recordingMediaPath({ provider: "ezviz", entryId: "entry" }, "id"),
     "/api/media_bridge/ezviz/recordings/entry/id",
   );
@@ -65,4 +69,19 @@ test("bulk list membership is scoped, deduplicated, and credential-free", () => 
     recording_ids: ["local:a", "local:b"],
   });
   assert.equal(JSON.stringify(message).includes("never-send"), false);
+});
+
+test("select all walks every page and skips running or filtered recordings", async () => {
+  const clip = (recording_id, camera = "yard", status = "ready") =>
+    ({ recording_id, camera, status, requested_at: recording_id });
+  const pages = [
+    { recordings: [clip("a"), clip("b", "porch"), clip("c", "yard", "recording")], pagination: { has_next: true } },
+    { recordings: [clip("d"), clip("e")], pagination: { has_next: false } },
+  ];
+  const asked = [];
+  const fetchPage = async (page, size) => { asked.push([page, size]); return pages[page - 1]; };
+  assert.deepEqual((await model.allRecordingIds(fetchPage, "yard")).sort(), ["a", "d", "e"]);
+  assert.deepEqual(asked, [[1, 100], [2, 100]]);
+  const listed = (items) => items.filter((item) => item.recording_id === "d");
+  assert.deepEqual(await model.allRecordingIds(fetchPage, "", listed), ["d"]);
 });

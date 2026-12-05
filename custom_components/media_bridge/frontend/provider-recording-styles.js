@@ -19,6 +19,8 @@ export const PROVIDER_RECORDING_STYLES = `
   .item { position:relative; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px;
     align-items:center; padding:12px; border-radius:14px;
     background:var(--secondary-background-color); }
+  .thumbnail { display:block; width:160px; max-width:100%; margin-bottom:6px; border-radius:8px; cursor:pointer; }
+  .thumbnail[hidden] { display:none; }
   .item[aria-selected="true"] { box-shadow:inset 0 0 0 2px var(--primary-color); }
   .meta { display:flex; flex-wrap:wrap; gap:5px 12px; margin-top:4px;
     color:var(--secondary-text-color); font-size:12px; }

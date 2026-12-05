@@ -1,6 +1,7 @@
 import { copy } from "./panel-copy.js";
+import { newRequestId } from "./request-id.js";
 import { backupRecording, readyRecordings } from "./provider-recording-backup.js";
-import { recordingMediaPath } from "./provider-recording-model.js";
+import { allRecordingIds, recordingMediaPath } from "./provider-recording-model.js";
 
 export const providerRecordingActions = {
   async _start() {
@@ -11,7 +12,7 @@ export const providerRecordingActions = {
     this._busy = true; this._setMessage(copy(this, "Avvio registrazione…")); this._render();
     try {
       await context.hass.callWS({ ...this._message("create", context.config), duration_seconds: duration,
-        request_id: globalThis.crypto.randomUUID() });
+        request_id: newRequestId() });
       if (!this._isCurrent(context)) return;
       this._setMessage(copy(this, "Registrazione di {p0} secondi avviata.", { p0: duration }));
     } catch (_error) {
@@ -44,29 +45,56 @@ export const providerRecordingActions = {
     }
   },
 
+  /** True while the selection is the one "select all" made. */
+  _isAllSelected() { return this._selected.size > 0 && this._selected.size === this._allCount; },
+
+  async _toggleSelectAll() {
+    if (this._busy || !this._config) return;
+    if (this._isAllSelected()) { this._selected.clear(); this._render(); return; }
+    const context = this._requestContext();
+    this._busy = true; this._render();
+    try {
+      const ids = await allRecordingIds(
+        (page, size) => this._fetch(page, size, context.config, context.hass), context.config.alias,
+        (items) => this._listManager.filtered(items, (item) => `local:${item.recording_id}`));
+      if (!this._isCurrent(context)) return;
+      this._selected.clear(); ids.forEach((id) => this._selected.add(id));
+      this._allCount = ids.length;
+      this._selection?.setMode(ids.length > 0);
+      this._setMessage("");
+    } catch (_error) {
+      if (this._isCurrent(context)) this._setMessage(copy(this, "Archivio temporaneamente non disponibile."));
+    } finally {
+      if (this._isCurrent(context)) { this._busy = false; this._render(); }
+    }
+  },
+
   async _deleteSelected() {
-    const items = this._items.filter((item) => this._selected.has(item.recording_id)
-      && !["pending", "recording"].includes(item.status));
-    if (!items.length) return;
-    if (!globalThis.confirm(copy(this, "Eliminare definitivamente {p0} registrazioni locali selezionate?", { p0: items.length }))) return;
+    // The selection spans pages; a recording still running on this one is left alone.
+    const active = new Set(this._items.filter((item) => ["pending", "recording"].includes(item.status))
+      .map((item) => item.recording_id));
+    const ids = [...this._selected].filter((id) => !active.has(id));
+    if (!ids.length) return;
+    if (!globalThis.confirm(copy(this, "Eliminare definitivamente {p0} registrazioni locali selezionate?", { p0: ids.length }))) return;
     const context = this._requestContext();
     this._busy = true; this._render(); let deleted = 0;
     try {
-      for (const item of items) {
-        await context.hass.callWS({ ...this._message("delete", context.config), recording_id: item.recording_id });
+      for (const id of ids) {
+        await context.hass.callWS({ ...this._message("delete", context.config), recording_id: id });
         if (!this._isCurrent(context)) return;
-        this._selected.delete(item.recording_id);
-        await this._listManager.forget(`local:${item.recording_id}`, context);
+        this._selected.delete(id);
+        await this._listManager.forget(`local:${id}`, context);
         if (!this._isCurrent(context)) return;
         deleted += 1;
       }
       this._setMessage(copy(this, "{p0} registrazioni eliminate.", { p0: deleted }));
     } catch (_error) {
       if (this._isCurrent(context)) {
-        this._setMessage(copy(this, "Eliminazione interrotta: {p0}/{p1}.", { p0: deleted, p1: items.length }));
+        this._setMessage(copy(this, "Eliminazione interrotta: {p0}/{p1}.", { p0: deleted, p1: ids.length }));
       }
     } finally {
-      if (this._isCurrent(context)) { this._busy = false; await this.reload(); }
+      // The page shown may no longer exist: start again from the first one.
+      if (this._isCurrent(context)) { this._busy = false; this._pagination.page = 1; await this.reload(); }
     }
   },
 
